@@ -5,16 +5,9 @@ import SaveJobButton from "@/components/save-job-button";
 import { useSavedJobs } from "@/components/saved-jobs-provider";
 import SiteHeader from "@/components/site-header";
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { searchJobs } from "@/lib/jobs-api";
-import { toDisplayJob } from "@/lib/job-display";
-import type { Job } from "@/data/jobs";
-import type {
-  ApiEmploymentType,
-  JobSalaryCurrency,
-  JobSalaryPeriod,
-  JobSortOrder,
-} from "@/types/job-api";
+import { useState } from "react";
+import { jobs } from "@/data/jobs";
+import type { EmploymentType } from "@/data/jobs";
 import {
   Search,
   MapPin,
@@ -39,124 +32,65 @@ const categories = [
   { name: "Business", icon: BriefcaseBusiness },
 ];
 
-const employmentTypes: { label: string; value: ApiEmploymentType }[] = [
-  { label: "Full-time", value: "FULL_TIME" },
-  { label: "Part-time", value: "PART_TIME" },
-  { label: "Internship", value: "INTERNSHIP" },
-  { label: "Remote", value: "REMOTE" },
+const employmentTypes: { label: string; value: EmploymentType }[] = [
+  { label: "Full-time", value: "Full-time" },
+  { label: "Part-time", value: "Part-time" },
+  { label: "Internship", value: "Internship" },
+  { label: "Remote", value: "Remote" },
 ];
 
+type JobSortOrder = "newest" | "title-asc" | "title-desc";
+
 const isSortOption = (value: string): value is JobSortOrder =>
-  ["newest", "salary-desc", "salary-asc", "title-asc", "title-desc"].includes(
-    value,
-  );
+  ["newest", "title-asc", "title-desc"].includes(value);
 
 export default function Home() {
-  const [jobs, setJobs] = useState<Job[]>([]);
-  const [totalJobs, setTotalJobs] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
   const [page, setPage] = useState(0);
-  const [isLoadingJobs, setIsLoadingJobs] = useState(true);
-  const [jobsError, setJobsError] = useState("");
-  const [loadAttempt, setLoadAttempt] = useState(0);
   const [search, setSearch] = useState("");
   const [location, setLocation] = useState("");
   const [employmentType, setEmploymentType] = useState("");
   const [category, setCategory] = useState("");
   const [sortBy, setSortBy] = useState<JobSortOrder>("newest");
-  const [salaryCurrency, setSalaryCurrency] = useState<JobSalaryCurrency | "">("");
-  const [salaryPeriod, setSalaryPeriod] = useState<JobSalaryPeriod | "">("");
-  const [minimumSalary, setMinimumSalary] = useState("");
-  const [maximumSalary, setMaximumSalary] = useState("");
   const {
     error: savedJobsError,
     retry: retrySavedJobs,
   } = useSavedJobs();
 
-  useEffect(() => {
-    let isCurrent = true;
-    const salaryBasisSelected = Boolean(salaryCurrency && salaryPeriod);
-    const effectiveSort =
-      sortBy.startsWith("salary-") && !salaryBasisSelected
-        ? "newest"
-        : sortBy;
-    const apiEmploymentType = employmentTypes.find(
-      (type) => type.value === employmentType,
-    )?.value;
-    const timer = window.setTimeout(() => {
-      setIsLoadingJobs(true);
-      setJobsError("");
-      searchJobs({
-        page,
-        size: 12,
-        search,
-        location,
-        employmentType: apiEmploymentType,
-        category,
-        salaryCurrency: salaryBasisSelected ? salaryCurrency || undefined : undefined,
-        salaryPeriod: salaryBasisSelected ? salaryPeriod || undefined : undefined,
-        minimumSalary:
-          salaryBasisSelected && minimumSalary
-            ? Number(minimumSalary)
-            : undefined,
-        maximumSalary:
-          salaryBasisSelected && maximumSalary
-            ? Number(maximumSalary)
-            : undefined,
-        sort: effectiveSort,
-      })
-        .then((result) => {
-          if (!isCurrent) return;
-          setJobs(result.content.map(toDisplayJob));
-          setTotalJobs(result.totalElements);
-          setTotalPages(result.totalPages);
-        })
-        .catch((error: unknown) => {
-          if (isCurrent) {
-            setJobsError(
-              error instanceof Error
-                ? error.message
-                : "Unable to connect to the jobs API.",
-            );
-          }
-        })
-        .finally(() => {
-          if (isCurrent) setIsLoadingJobs(false);
-        });
-    }, 250);
-
-    return () => {
-      isCurrent = false;
-      window.clearTimeout(timer);
-    };
-  }, [
-    category,
-    employmentType,
-    loadAttempt,
-    location,
-    maximumSalary,
-    minimumSalary,
-    page,
-    salaryCurrency,
-    salaryPeriod,
-    search,
-    sortBy,
-  ]);
-
-  const retryLoadingJobs = () => {
-    setLoadAttempt((current) => current + 1);
-  };
-
   const sortOptions = [
     { value: "newest", label: "Newest" },
-    { value: "salary-desc", label: "Highest salary" },
-    { value: "salary-asc", label: "Lowest salary" },
     { value: "title-asc", label: "Job title (A–Z)" },
     { value: "title-desc", label: "Job title (Z–A)" },
   ];
-  const filteredJobs = jobs;
-  const salaryBasisSelected = Boolean(salaryCurrency && salaryPeriod);
-  const salarySortNeedsBasis = sortBy.startsWith("salary-") && !salaryBasisSelected;
+  const searchTerm = search.trim().toLowerCase();
+  const filteredJobs = jobs
+    .filter((job) => {
+      const searchableText = [
+        job.title,
+        job.company,
+        job.location,
+        job.category,
+        ...job.skills,
+      ]
+        .join(" ")
+        .toLowerCase();
+
+      return (
+        (!searchTerm || searchableText.includes(searchTerm)) &&
+        (!location ||
+          job.location.toLowerCase().includes(location.trim().toLowerCase())) &&
+        (!employmentType || job.type === employmentType) &&
+        (!category || job.category === category)
+      );
+    })
+    .sort((left, right) => {
+      if (sortBy === "title-asc") return left.title.localeCompare(right.title);
+      if (sortBy === "title-desc") return right.title.localeCompare(left.title);
+      return left.id - right.id;
+    });
+  const pageSize = 12;
+  const totalJobs = filteredJobs.length;
+  const totalPages = Math.ceil(totalJobs / pageSize);
+  const pageJobs = filteredJobs.slice(page * pageSize, (page + 1) * pageSize);
 
   const clearFilters = () => {
     setSearch("");
@@ -164,10 +98,6 @@ export default function Home() {
     setEmploymentType("");
     setCategory("");
     setSortBy("newest");
-    setSalaryCurrency("");
-    setSalaryPeriod("");
-    setMinimumSalary("");
-    setMaximumSalary("");
     setPage(0);
   };
 
@@ -176,11 +106,7 @@ export default function Home() {
     location !== "" ||
     employmentType !== "" ||
     category !== "" ||
-    sortBy !== "newest" ||
-    salaryCurrency !== "" ||
-    salaryPeriod !== "" ||
-    minimumSalary !== "" ||
-    maximumSalary !== "";
+    sortBy !== "newest";
 
   return (
     <main className="min-h-screen bg-white text-slate-900">
@@ -294,7 +220,7 @@ export default function Home() {
               Find your next role
             </h2>
             <p className="mt-3 text-slate-500">
-              Explore opportunities from companies hiring right now.
+              Browse sample listings and try the search filters.
             </p>
           </div>
 
@@ -369,93 +295,12 @@ export default function Home() {
                   }
                 }}
               />
-              <JobFilterSelect
-                label="Salary currency"
-                value={salaryCurrency}
-                options={[
-                  { value: "", label: "Any currency" },
-                  { value: "USD", label: "USD" },
-                  { value: "INR", label: "INR" },
-                  { value: "EUR", label: "EUR" },
-                  { value: "GBP", label: "GBP" },
-                ]}
-                onChange={(value) => {
-                  if (
-                    value === "" ||
-                    value === "USD" ||
-                    value === "INR" ||
-                    value === "EUR" ||
-                    value === "GBP"
-                  ) {
-                    setSalaryCurrency(value);
-                    setPage(0);
-                  }
-                }}
-              />
-              <JobFilterSelect
-                label="Salary period"
-                value={salaryPeriod}
-                options={[
-                  { value: "", label: "Any pay period" },
-                  { value: "HOUR", label: "Per hour" },
-                  { value: "MONTH", label: "Per month" },
-                  { value: "YEAR", label: "Per year" },
-                  { value: "UNSPECIFIED", label: "Unspecified" },
-                ]}
-                onChange={(value) => {
-                  if (
-                    value === "" ||
-                    value === "HOUR" ||
-                    value === "MONTH" ||
-                    value === "YEAR" ||
-                    value === "UNSPECIFIED"
-                  ) {
-                    setSalaryPeriod(value);
-                    setPage(0);
-                  }
-                }}
-              />
-              <label className="text-sm font-medium text-slate-700">
-                Minimum salary
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={minimumSalary}
-                  disabled={!salaryBasisSelected}
-                  onChange={(event) => {
-                    setMinimumSalary(event.target.value);
-                    setPage(0);
-                  }}
-                  className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
-                />
-              </label>
-              <label className="text-sm font-medium text-slate-700">
-                Maximum salary
-                <input
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={maximumSalary}
-                  disabled={!salaryBasisSelected}
-                  onChange={(event) => {
-                    setMaximumSalary(event.target.value);
-                    setPage(0);
-                  }}
-                  className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm font-normal outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50"
-                />
-              </label>
             </div>
-            {salarySortNeedsBasis && (
-              <p className="mt-4 text-sm text-amber-700" role="status">
-                Choose a salary currency and pay period to apply salary sorting.
-              </p>
-            )}
           </div>
 
           <p className="mb-4 text-sm text-slate-500" aria-live="polite">
-            Showing <span className="font-semibold text-slate-700">{filteredJobs.length}</span>{" "}
-            of {totalJobs} matching jobs
+            Showing <span className="font-semibold text-slate-700">{pageJobs.length}</span>{" "}
+            of {totalJobs} sample jobs
           </p>
 
           {savedJobsError && (
@@ -476,40 +321,16 @@ export default function Home() {
             </div>
           )}
 
-          {isLoadingJobs ? (
-            <div
-              role="status"
-              className="rounded-xl bg-white p-10 text-center text-slate-500"
-            >
-              Loading job listings…
-            </div>
-          ) : jobsError ? (
-            <div
-              role="alert"
-              className="rounded-xl border border-rose-200 bg-white p-8 text-center"
-            >
-              <p className="font-semibold text-rose-700">
-                Could not load jobs from the backend.
-              </p>
-              <p className="mt-2 text-sm text-slate-600">{jobsError}</p>
-              <button
-                type="button"
-                onClick={retryLoadingJobs}
-                className="mt-5 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700"
-              >
-                Retry
-              </button>
-            </div>
-          ) : jobs.length === 0 ? (
+          {filteredJobs.length === 0 ? (
             <div className="rounded-xl bg-white p-10 text-center text-slate-500">
               {hasActiveFilters
-                ? "No jobs match the selected filters."
-                : "No job listings are available yet."}
+                ? "No sample jobs match the selected filters."
+                : "No sample job listings are available."}
             </div>
           ) : (
             <>
               <div className="grid gap-5 md:grid-cols-2">
-                {filteredJobs.map((job) => (
+                {pageJobs.map((job) => (
                   <div
                     key={job.id}
                     className="rounded-2xl border border-slate-200 bg-white p-6 transition hover:border-blue-200 hover:shadow-lg"
@@ -567,7 +388,7 @@ export default function Home() {
                 >
                   <button
                     type="button"
-                    disabled={page === 0 || isLoadingJobs}
+                    disabled={page === 0}
                     onClick={() => setPage((current) => Math.max(0, current - 1))}
                     className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50"
                   >
@@ -578,7 +399,7 @@ export default function Home() {
                   </span>
                   <button
                     type="button"
-                    disabled={page + 1 >= totalPages || isLoadingJobs}
+                    disabled={page + 1 >= totalPages}
                     onClick={() =>
                       setPage((current) => Math.min(totalPages - 1, current + 1))
                     }

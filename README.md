@@ -14,10 +14,9 @@ npm run dev
 
 Open `http://localhost:3000`.
 
-The frontend reads `NEXT_PUBLIC_API_URL` from `.env.local`. Copy
-`.env.example` to `.env.local` and set it to an available API URL ending in
-`/api`. Live job listings, login, saved jobs, and applications require an API;
-the frontend can build without one, but those features will not work.
+The home page includes sample listings and works without a backend. The
+frontend reads `NEXT_PUBLIC_API_URL` from `.env.local`; set it to an available
+API URL ending in `/api` for live listings, login, saved jobs, and applications.
 
 ## Checks
 

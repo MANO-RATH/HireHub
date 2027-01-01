@@ -72,7 +72,7 @@ export const jobs: Job[] = [
     salary: "₹5–8 LPA",
     logo: "D",
     color: "bg-green-100 text-green-700",
-    category: "Data",
+    category: "Data & Analytics",
     description:
       "Analyze business data and generate actionable insights using modern analytical tools.",
     skills: ["SQL", "Excel", "Power BI", "Python"],
