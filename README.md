@@ -37,20 +37,6 @@ A modern, responsive job portal built with Next.js, React, TypeScript, and Tailw
 | Vercel | Deployment |
 | Git & GitHub | Version control |
 
-## 📸 Screenshots
-
-### Homepage
-![Homepage](public/screenshots/homepage.png)
-
-### Job Listings
-![Job Listings](public/screenshots/jobs.png)
-
-### Job Details
-![Job Details](public/screenshots/job-details.png)
-
-### Saved Jobs
-![Saved Jobs](public/screenshots/saved-jobs.png)
-
 ## 🌐 Live Demo
 
 **[Visit HireHub](https://hire-hub-cyan.vercel.app/)**
