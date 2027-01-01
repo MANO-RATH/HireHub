@@ -39,9 +39,17 @@ A modern, responsive job portal built with Next.js, React, TypeScript, and Tailw
 
 ## 📸 Screenshots
 
-Add screenshots of your application here to make the repository more visually appealing.
+### Homepage
+![Homepage](public/screenshots/homepage.png)
 
-<!-- Add your screenshots here -->
+### Job Listings
+![Job Listings](public/screenshots/jobs.png)
+
+### Job Details
+![Job Details](public/screenshots/job-details.png)
+
+### Saved Jobs
+![Saved Jobs](public/screenshots/saved-jobs.png)
 
 ## 🌐 Live Demo
 
